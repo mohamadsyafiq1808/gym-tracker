@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Anytime Fitness Tracker v2.0</title>
+
+    <!-- Apple iOS / iPadOS PWA & Home Screen Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <!-- Inline SVG App Icon for iPhone/iPad Home Screen -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f172a'/%3E%3Crect x='10' y='10' width='160' height='160' rx='32' fill='%231e293b' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M38 72h16v36H38zM126 72h16v36h-16zM54 83h72v14H54zM26 80h12v20H26zM142 80h12v20h-12z' fill='%2338bdf8'/%3E%3Ctext x='90' y='146' font-family='Inter, sans-serif' font-size='18' font-weight='800' fill='%23f8fafc' text-anchor='middle'%3EANYTIME%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M12 22h7v20h-7zM45 22h7v20h-7zM19 28h26v8H19z' fill='%2338bdf8'/%3E%3C/svg%3E">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: '#38bdf8',
+                        brandDark: '#0284c7',
+                        navy: {
+                            800: '#1e293b',
+                            850: '#141e33',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .tap-active:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-brand selection:text-navy-950">
+
+    <!-- In-App Toast Banner -->
+    <div id="toastBanner" class="fixed top-4 left-4 right-4 z-50 hidden max-w-md mx-auto transition-all duration-300">
+        <div class="bg-navy-800 border border-brand/60 shadow-2xl shadow-sky-950/60 rounded-2xl p-3.5 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <h4 id="toastTitle" class="text-xs font-extrabold text-white truncate">Notification</h4>
+                <p id="toastMessage" class="text-[11px] text-slate-300 mt-0.5 leading-snug"></p>
+            </div>
+            <button type="button" onclick="hideToast()" class="p-1.5 text-slate-400 hover:text-white rounded-lg" aria-label="Close notification">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- 1. Sticky Header -->
+    <header class="sticky top-0 z-30 bg-navy-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+        <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand to-sky-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+                    <svg class="w-6 h-6 text-navy-950" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29l-1.43-1.43z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight leading-tight truncate">Anytime Fitness Tracker</h1>
+                        <span class="px-1.5 py-0.5 rounded-md bg-brand/15 border border-brand/40 text-brand text-[10px] font-extrabold shrink-0">v2.0</span>
+                    </div>
+                    <p class="text-[11px] font-medium text-brand">Fat Loss + Muscle Building</p>
+                </div>
+            </div>
+            <button type="button" onclick="openInstallModal()" class="tap-active shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-bold text-brand transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                <span>Install</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. Sticky Horizontal Navigation Tabs -->
+    <div class="sticky top-[65px] z-20 bg-navy-950/95 backdrop-blur-md border-b border-slate-800/90 px-4 py-2.5">
+        <div class="max-w-2xl mx-auto flex gap-2 overflow-x-auto no-scrollbar" id="dayTabsContainer">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- Main Content Container (All 4 views are strictly top-level siblings) -->
+    <main class="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+
+        <!-- SECTION 1: WORKOUT VIEW (Mon / Wed / Fri / Sat) -->
+        <section id="workoutView" class="space-y-4">
+            <div id="dayHeroCard" class="bg-gradient-to-br from-navy-850 to-navy-900 border border-slate-800 rounded-2xl p-4 shadow-xl"></div>
+            <div id="exercisesContainer" class="space-y-3.5"></div>
+
+            <!-- Built-in Rest Timer Box -->
+            <div class="bg-navy-900 border border-brand/30 rounded-2xl p-4 shadow-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-white">Rest Timer</h3>
+                            <p id="timerDisplay" class="font-mono text-2xl font-extrabold text-brand tracking-wider leading-tight">01:00</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="startTimer(60)" class="tap-active px-3 py-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition">60s</button>
+                        <button type="button" onclick="startTimer(90)" class="tap-active px-3 py-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition">90s</button>
+                        <button type="button" onclick="startTimer(120)" class="tap-active px-3 py-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition">120s</button>
+                        <button type="button" onclick="stopTimer()" class="tap-active px-3 py-2 rounded-xl bg-red-950/50 hover:bg-red-900/60 border border-red-800/70 text-xs font-bold text-red-300 transition">Stop</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progressive Overload Guide Box -->
+            <div class="bg-gradient-to-br from-sky-950/50 to-navy-900 border border-brand/30 rounded-2xl p-4 flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0 mt-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-white">Progressive Overload Guide</h4>
+                    <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Once you can complete <strong>3 × 12 reps</strong> with clean form and it feels manageable, increase the weight by <strong>+2.5 kg to +5 kg</strong> the following week to keep building muscle while burning fat.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+                <button type="button" onclick="resetCurrentDay()" class="tap-active text-xs font-semibold text-slate-400 hover:text-amber-300 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-navy-900 border border-slate-800 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Reset Today's Sets
+                </button>
+            </div>
+        </section>
+
+        <!-- SECTION 2: WEIGHT & BMI VIEW -->
+        <section id="weightView" class="hidden space-y-4">
+            <div class="bg-gradient-to-br from-navy-850 to-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10px] font-bold uppercase tracking-wider mb-1">Every Friday Weigh-In</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white leading-tight">Weight &amp; BMI Tracker</h2>
+                        <p class="text-xs text-slate-300 mt-0.5">Height: <strong class="text-white">172 cm</strong> • Goal: <strong class="text-emerald-400">70.0 kg</strong> before Hari Raya 2027</p>
+                    </div>
+                    <div class="text-right bg-navy-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current BMI</p>
+                        <p id="currentBmiValue" class="text-2xl font-extrabold text-amber-400 leading-tight">28.9</p>
+                        <span id="currentBmiCategory" class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300">Overweight</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-navy-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <p class="text-[10px] text-slate-400 font-semibold uppercase">Current Weight</p>
+                        <p id="currentWeightValue" class="text-base sm:text-lg font-extrabold text-white mt-0.5">85.5 kg</p>
+                    </div>
+                    <div class="bg-navy-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <p class="text-[10px] text-slate-400 font-semibold uppercase">Total Lost</p>
+                        <p id="totalLostValue" class="text-base sm:text-lg font-extrabold text-emerald-400 mt-0.5">0.0 kg</p>
+                    </div>
+                    <div class="bg-navy-950/80 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <p class="text-[10px] text-slate-400 font-semibold uppercase">Remaining</p>
+                        <p id="remainingWeightValue" class="text-base sm:text-lg font-extrabold text-brand mt-0.5">15.5 kg</p>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-semibold mb-1.5">
+                        <span class="text-slate-400">Start: 85.5 kg</span>
+                        <span id="targetProgressPct" class="text-emerald-400 font-extrabold">0% achieved</span>
+                        <span class="text-emerald-400">Target: 70.0 kg</span>
+                    </div>
+                    <div class="w-full h-3 bg-navy-950 rounded-full overflow-hidden border border-slate-800">
+                        <div id="targetProgressBar" class="h-full bg-gradient-to-r from-brand to-emerald-400 transition-all duration-500 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1.5 pt-1 text-center text-[10px]">
+                    <div id="bmiScaleUnder" class="py-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-400 font-semibold">Underweight<br>&lt; 18.5</div>
+                    <div id="bmiScaleNormal" class="py-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-400 font-semibold">Normal<br>18.5–24.9</div>
+                    <div id="bmiScaleOver" class="py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/60 text-amber-300 font-bold">Overweight<br>25–29.9</div>
+                    <div id="bmiScaleObese" class="py-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-400 font-semibold">Obese<br>&ge; 30.0</div>
+                </div>
+            </div>
+
+            <!-- Add Friday Weight Form -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3.5">
+                <div>
+                    <h3 class="text-base font-extrabold text-white">Log Friday Weigh-In</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Weigh yourself in the morning after waking up for the most consistent readings.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="weightDateInput" class="block text-[11px] font-bold text-slate-300 mb-1">Date (Friday)</label>
+                        <input type="date" id="weightDateInput" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-brand">
+                    </div>
+                    <div>
+                        <label for="weightKgInput" class="block text-[11px] font-bold text-slate-300 mb-1">Body Weight (kg)</label>
+                        <input type="number" id="weightKgInput" step="0.1" min="30" max="250" placeholder="e.g., 84.8" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-extrabold text-brand placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand">
+                    </div>
+                </div>
+                <div>
+                    <label for="weightNoteInput" class="block text-[11px] font-bold text-slate-300 mb-1">Short Note (Optional)</label>
+                    <input type="text" id="weightNoteInput" maxlength="80" placeholder="e.g., Feeling more energetic, good sleep this week" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand">
+                </div>
+                <button type="button" onclick="addWeightEntry()" class="tap-active w-full py-3 rounded-xl bg-gradient-to-r from-brand to-emerald-400 hover:opacity-95 text-navy-950 font-extrabold text-sm shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                    Save Entry &amp; Calculate BMI
+                </button>
+            </div>
+
+            <!-- Inline SVG Weight Trend Graph -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">Weight Trend Chart</h3>
+                        <p class="text-[11px] text-slate-400">Weekly progress compared against the 70.0 kg target line</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold">Target 70 kg</span>
+                </div>
+                <div id="weightChartContainer" class="w-full bg-navy-950 border border-slate-800 rounded-xl p-2 overflow-hidden"></div>
+            </div>
+
+            <!-- History List -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-extrabold text-white">Weigh-In History</h3>
+                    <span id="weightHistoryCount" class="text-xs font-bold text-brand">1 entry</span>
+                </div>
+                <div id="weightHistoryList" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: NOTIFICATIONS VIEW -->
+        <section id="notificationsView" class="hidden space-y-4">
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-white">Gym Reminders</h2>
+                        <p class="text-xs text-slate-400">Set your weekly workout reminder time</p>
+                    </div>
+                </div>
+
+                <div class="bg-navy-950 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <label for="reminderTime" class="block text-sm font-bold text-white">Reminder Time</label>
+                        <p class="text-[11px] text-slate-400">Used for browser alerts &amp; .ics calendar export</p>
+                    </div>
+                    <input type="time" id="reminderTime" value="18:00" onchange="saveReminderTime(this.value)" class="bg-navy-800 border border-slate-700 rounded-xl px-3 py-2 text-lg font-extrabold text-brand focus:outline-none focus:ring-2 focus:ring-brand">
+                </div>
+
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Workout Days to Remind</p>
+                    <div id="reminderDaysContainer" class="grid grid-cols-2 gap-2.5"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <button type="button" onclick="requestBrowserNotification()" class="tap-active flex-1 py-3 px-4 rounded-xl bg-brandDark hover:bg-sky-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                        <span id="notifBtnText">Enable Browser Notifications</span>
+                    </button>
+                    <button type="button" onclick="testBrowserNotification()" class="tap-active py-3 px-4 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm transition">
+                        Test Alert
+                    </button>
+                </div>
+            </div>
+
+            <!-- iOS / iPadOS .ics Calendar Export -->
+            <div class="bg-gradient-to-br from-emerald-950/60 to-navy-900 border border-emerald-500/40 rounded-2xl p-5 shadow-xl">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-sm sm:text-base font-extrabold text-white">Lock-Screen Alerts for iPhone &amp; iPad</h3>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                            Safari on iOS/iPadOS pauses background web tabs. Download this schedule directly into <strong>Apple Calendar</strong> to receive reliable native sound and lock-screen reminders every week!
+                        </p>
+                        <button type="button" onclick="downloadICS()" class="tap-active mt-4 w-full sm:w-auto py-3 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Download Calendar (.ics)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: DATA & BACKUP VIEW (v2.0) -->
+        <section id="backupView" class="hidden space-y-4">
+            <div class="bg-gradient-to-br from-navy-850 to-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-lg bg-brand/15 text-brand text-[10px] font-bold uppercase tracking-wider mb-1">Auto-Sync &amp; Persistent Storage</span>
+                        <h2 class="text-xl font-extrabold text-white leading-tight">Data &amp; Backup</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Storage key: <code class="text-brand font-mono">af_gym_tracker_store_v1</code></p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-extrabold">Schema v2.0</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-navy-950/90 border border-slate-800 rounded-xl p-3">
+                        <p class="text-[10px] font-bold uppercase text-slate-400">Friday Weigh-Ins</p>
+                        <p id="statWeightLogsCount" class="text-lg font-extrabold text-emerald-400 mt-0.5">0 entries</p>
+                    </div>
+                    <div class="bg-navy-950/90 border border-slate-800 rounded-xl p-3">
+                        <p class="text-[10px] font-bold uppercase text-slate-400">Saved Machines</p>
+                        <p id="statWorkoutsCount" class="text-lg font-extrabold text-brand mt-0.5">0 machines</p>
+                    </div>
+                    <div class="bg-navy-950/90 border border-slate-800 rounded-xl p-3">
+                        <p class="text-[10px] font-bold uppercase text-slate-400">Last Updated</p>
+                        <p id="statLastUpdated" class="text-xs font-bold text-white mt-1 truncate">-</p>
+                    </div>
+                    <div class="bg-navy-950/90 border border-slate-800 rounded-xl p-3">
+                        <p class="text-[10px] font-bold uppercase text-slate-400">Last Backup</p>
+                        <p id="statLastBackup" class="text-xs font-bold text-amber-300 mt-1 truncate">Never</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-Migration Protection Banner -->
+            <div class="bg-gradient-to-br from-sky-950/50 to-navy-900 border border-brand/30 rounded-2xl p-4 flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0 mt-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white">Auto-Sync &amp; Automatic Migration Protection</h3>
+                    <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Every time you update <code class="text-brand">index.html</code> on <strong>GitHub Pages</strong>, the migration engine automatically detects and merges your existing records without erasing or overwriting your progress.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Export & Import JSON File Card -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3.5">
+                <div>
+                    <h3 class="text-base font-extrabold text-white">Backup &amp; Restore File (.json)</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Save a copy to <strong>Files / iCloud Drive</strong> for long-term safekeeping or when switching iPhones.</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button type="button" onclick="exportBackupJSON()" class="tap-active flex-1 py-3.5 px-4 rounded-xl bg-gradient-to-r from-brand to-sky-500 hover:opacity-95 text-navy-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        Download Backup (JSON)
+                    </button>
+                    <label class="tap-active flex-1 py-3.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/50 text-emerald-300 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        Restore Backup (JSON)
+                        <input type="file" accept=".json,application/json" onchange="handleImportFile(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Collapsible Copy / Paste JSON Box (iOS Apple Notes Option) -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                <button type="button" onclick="toggleTextBackupBox()" class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-navy-850 transition">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-white">Copy / Paste JSON Text (iOS Alternative)</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Quickly save your backup text directly into <strong>Apple Notes</strong></p>
+                    </div>
+                    <svg id="textBackupChevron" class="w-5 h-5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <div id="textBackupPanel" class="hidden px-5 pb-5 pt-1 space-y-3 border-t border-slate-800">
+                    <textarea id="jsonBackupTextarea" rows="6" placeholder="Tap Copy JSON to generate your backup text, or paste your saved JSON text here..." class="w-full bg-navy-950 border border-slate-700 rounded-xl p-3 font-mono text-[11px] text-sky-200 focus:outline-none focus:ring-2 focus:ring-brand"></textarea>
+                    <div class="flex gap-2.5">
+                        <button type="button" onclick="copyBackupText()" class="tap-active flex-1 py-2.5 px-3 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs transition">Copy JSON</button>
+                        <button type="button" onclick="pasteAndRestoreText()" class="tap-active flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-extrabold text-xs transition">Paste &amp; Restore</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Danger Zone: Clear All Data -->
+            <div class="bg-rose-950/20 border border-rose-900/60 rounded-2xl p-5 space-y-3">
+                <div>
+                    <h3 class="text-sm font-extrabold text-rose-300">Clear All Data</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Permanently wipe all logged weights, sets, and weigh-in history from this device. Download a JSON backup first.</p>
+                </div>
+                <button type="button" onclick="openClearDataModal()" class="tap-active px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/50 text-rose-300 text-xs font-extrabold transition">
+                    Clear All Local Data
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Visual Diagram & Form Guide Modal -->
+    <div id="guideModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-navy-900 border border-slate-700 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                    <h3 id="modalTitle" class="text-base font-extrabold text-white">Exercise Form Guide</h3>
+                    <p id="modalReps" class="text-xs font-semibold text-brand mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeGuideModal()" class="p-2 rounded-xl bg-navy-800 text-slate-300 hover:text-white" aria-label="Close diagram">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="bg-navy-950 p-4 flex items-center justify-center border-b border-slate-800">
+                <div id="modalSvgContainer" class="w-full max-w-[300px] aspect-[4/3] flex items-center justify-center"></div>
+            </div>
+            <div class="p-5 space-y-3">
+                <div class="bg-navy-800/80 border border-slate-700 rounded-xl p-3">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand">Suggested Weight / Settings</p>
+                    <p id="modalTarget" class="text-sm font-bold text-white mt-0.5"></p>
+                </div>
+                <div class="bg-sky-950/40 border border-brand/25 rounded-xl p-3">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Proper Form &amp; Technique</p>
+                    <p id="modalTips" class="text-xs text-slate-200 mt-1 leading-relaxed"></p>
+                </div>
+                <button type="button" onclick="closeGuideModal()" class="tap-active w-full py-3 rounded-xl bg-brand hover:bg-sky-400 text-navy-950 font-extrabold text-sm transition">Close Guide</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- iOS Home Screen Install Guide Modal -->
+    <div id="installModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-4">
+        <div class="bg-navy-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white">Add to Home Screen</h3>
+                <button type="button" onclick="closeInstallModal()" class="p-1.5 rounded-lg bg-navy-800 text-slate-300 hover:text-white" aria-label="Close install guide">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+                Install <strong>Anytime Fitness Tracker v2.0</strong> on your <strong>iPhone or iPad</strong> Home Screen so it launches cleanly in full-screen app mode:
+            </p>
+            <ol class="space-y-3 text-sm text-slate-200">
+                <li class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-brand/20 text-brand font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span>Open this page in the <strong>Safari</strong> browser.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-brand/20 text-brand font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span>Tap the <strong>Share</strong> icon (square with an arrow pointing up).</span>
+                </li>
+                <li class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-brand/20 text-brand font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span>Scroll down, tap <strong>"Add to Home Screen"</strong>, then tap <strong>Add</strong>.</span>
+                </li>
+            </ol>
+            <button type="button" onclick="closeInstallModal()" class="tap-active w-full py-3 rounded-xl bg-brand hover:bg-sky-400 text-navy-950 font-extrabold text-sm transition">Got It, Thanks!</button>
+        </div>
+    </div>
+
+    <!-- Custom Clear Data Confirmation Modal (No native alert/confirm) -->
+    <div id="clearDataModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-navy-900 border border-rose-800/70 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-extrabold text-white">Clear All Data?</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+                This will erase all saved machine weights, checked sets, and Friday weigh-in records on this device and reset the app to default starting weight (85.5 kg).
+            </p>
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeClearDataModal()" class="tap-active flex-1 py-2.5 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">Cancel</button>
+                <button type="button" onclick="confirmClearAllData()" class="tap-active flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs transition">Yes, Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+         * 1. WORKOUT DATA (EXACT SCHEDULE — ENGLISH LABELS, PRESERVED IDS)
+         * ===================================================================== */
+        const WORKOUT_DAYS = [
+            {
+                id: 'isnin',
+                short: 'Mon',
+                label: 'Full Body A',
+                jsDay: 1,
+                focus: 'Chest, Back, Legs & Abs',
+                exercises: [
+                    { id: 'm1', name: '1. Chest Press Machine', reps: '3 × 12 reps', target: '20–35 kg', quickVal: '20', note: 'Builds chest and triceps strength', svgKey: 'chest_press', tips: 'Keep your back flat against the pad and shoulders pulled back. Press forward while exhaling without locking out your elbows.' },
+                    { id: 'm2', name: '2. Lat Pulldown (Wide Grip)', reps: '3 × 12 reps', target: '25–40 kg', quickVal: '25', note: 'Builds back width and V-shape posture', svgKey: 'lat_pulldown', tips: 'Grip wider than shoulder-width. Pull the bar down to your upper chest while squeezing your shoulder blades together.' },
+                    { id: 'm3', name: '3. Leg Press', reps: '3 × 12 reps', target: '45–80 kg', quickVal: '45', note: 'Strengthens quads, glutes, and legs', svgKey: 'leg_press', tips: 'Place feet shoulder-width apart on the platform. Lower until knees reach 90°, then drive through your heels without locking your knees.' },
+                    { id: 'm4', name: '4. Seated Cable Row', reps: '3 × 12 reps', target: '20–35 kg', quickVal: '20', note: 'Strengthens mid-back and improves posture', svgKey: 'seated_row', tips: 'Sit upright with your chest proud. Pull the handle toward your lower abdomen while keeping your elbows close to your torso.' },
+                    { id: 'm5', name: '5. Abdominal Crunch Machine', reps: '3 × 15 reps', target: '15–30 kg', quickVal: '15', note: 'Isolates abdominal muscles safely', svgKey: 'ab_crunch', tips: 'Do not pull with your arms. Curl your ribcage downward toward your hips using your core muscles with controlled tempo.' },
+                    { id: 'm6', name: '6. Treadmill Incline Walk', reps: '15 min', target: 'Incline: 8–12% | Speed: 4.0–5.5 kph', quickVal: '8% / 4.5 kph', isCardio: true, cardioType: 'treadmill', incline: '8–12%', speed: '4.0–5.5 kph', note: 'High-efficiency fat-burning cardio', svgKey: 'treadmill', tips: 'Walk briskly with upright posture. Avoid holding onto the handrails to maximize calorie burn and core engagement.' }
+                ]
+            },
+            {
+                id: 'rabu',
+                short: 'Wed',
+                label: 'Full Body B',
+                jsDay: 3,
+                focus: 'Upper Body, Shoulders, Arms & Core',
+                exercises: [
+                    { id: 'm7', name: '1. Incline Chest Press', reps: '3 × 12 reps', target: '15–25 kg', quickVal: '15', note: 'Targets upper chest fibers', svgKey: 'incline_press', tips: 'Adjust the seat so handles align with your upper chest. Press smoothly along the machine path with elbows at a 45° angle.' },
+                    { id: 'm8', name: '2. Shoulder Press Machine', reps: '3 × 12 reps', target: '10–20 kg', quickVal: '10', note: 'Builds broader, stronger shoulders', svgKey: 'shoulder_press', tips: 'Keep your back firmly against the backrest. Press overhead and lower slowly back down to ear level.' },
+                    { id: 'm9', name: '3. Dumbbell Bicep Curl', reps: '3 × 12 reps', target: '5–10 kg / pair', quickVal: '6', note: 'Builds bicep size and arm definition', svgKey: 'bicep_curl', tips: 'Keep elbows pinned at your sides. Curl the dumbbells without swinging your lower back and lower with control.' },
+                    { id: 'm10', name: '4. Triceps Rope Pushdown', reps: '3 × 12 reps', target: '12.5–22.5 kg', quickVal: '12.5', note: 'Tones and strengthens the back of your arms', svgKey: 'triceps_pushdown', tips: 'Lock elbows at your sides. Push the rope downward and flare the ends outward at the bottom for a full squeeze.' },
+                    { id: 'm11', name: '5. Hanging Knee Raise', reps: '3 × 12 reps', target: 'Bodyweight', quickVal: 'BW', note: 'Trains lower abs and core stability', svgKey: 'hanging_knee', tips: 'Hang with active shoulders. Raise your knees above hip height using your abs without swinging your torso.' },
+                    { id: 'm12', name: '6. Elliptical Machine', reps: '15 min', target: 'Resistance: Level 6–10', quickVal: 'Level 6', isCardio: true, cardioType: 'elliptical', level: 'Level 6–10', note: 'Low-impact cardio that protects joints', svgKey: 'elliptical', tips: 'Keep heels flat on the pedals. Push and pull the handles in rhythm with your stride at a steady pace.' }
+                ]
+            },
+            {
+                id: 'jumaat',
+                short: 'Fri',
+                label: 'Full Body C',
+                jsDay: 5,
+                focus: 'Legs, Chest, Back & Core',
+                exercises: [
+                    { id: 'm13', name: '1. Smith Machine Squat', reps: '3 × 12 reps', target: '20–35 kg + bar', quickVal: '20', note: 'Strengthens quads, glutes, and legs', svgKey: 'smith_squat', tips: 'Position feet slightly forward of the bar. Lower hips until thighs are parallel to the floor, then drive up through your heels.' },
+                    { id: 'm14', name: '2. Dumbbell Bench Press', reps: '3 × 12 reps', target: '8–14 kg / pair', quickVal: '10', note: 'Builds chest and upper-body stability', svgKey: 'db_bench', tips: 'Lie flat on the bench with feet planted. Lower dumbbells at a 45° angle beside your chest, then press straight up.' },
+                    { id: 'm15', name: '3. Single-Arm Dumbbell Row', reps: '3 × 10–12 reps / arm', target: '8–14 kg', quickVal: '10', note: 'Strengthens lats, back, and arms', svgKey: 'db_row', tips: 'Support one knee and hand on a flat bench. Keep your back flat and pull the dumbbell toward your hip.' },
+                    { id: 'm16', name: '4. Dumbbell Lateral Raise', reps: '3 × 12 reps', target: '3–6 kg / pair', quickVal: '4', note: 'Widens side delts for a tapered frame', svgKey: 'lateral_raise', tips: 'Keep a slight bend in your elbows and raise dumbbells to shoulder height. Lower slowly to maintain tension.' },
+                    { id: 'm17', name: '5. Plank', reps: '3 × 30–45 sec', target: 'Bodyweight', quickVal: 'BW', note: 'Builds core strength and stability', svgKey: 'plank', tips: 'Keep your body in a straight line from head to heels. Brace your abs and glutes so your lower back does not sag.' },
+                    { id: 'm18', name: '6. Treadmill (Cardio)', reps: '15–20 min', target: 'Incline: 1–2% | Speed: 6.5–8.5 kph', quickVal: '1% / 6.5 kph', isCardio: true, cardioType: 'treadmill', incline: '1–2%', speed: '6.5–8.5 kph', note: 'Post-workout fat-burning cardio', svgKey: 'treadmill', tips: 'Choose a light jog or very brisk walk depending on your heart rate comfort level.' }
+                ]
+            },
+            {
+                id: 'sabtu',
+                short: 'Sat',
+                label: 'Cardio & Abs',
+                jsDay: 6,
+                focus: 'Optional — Light Recovery & Fat Burn',
+                exercises: [
+                    { id: 'm19', name: '1. Incline Treadmill', reps: '20 min', target: 'Incline: 8–12% | Speed: 4.5–5.5 kph', quickVal: '10% / 4.5 kph', isCardio: true, cardioType: 'treadmill', incline: '8–12%', speed: '4.5–5.5 kph', note: 'Steady fat-burning zone cardio', svgKey: 'treadmill', tips: 'High incline effectively engages hamstrings and glutes without high running impact on your knees.' },
+                    { id: 'm20', name: '2. Abdominal Crunch', reps: '3 × 15 reps', target: '15–30 kg / Bodyweight', quickVal: '15', note: 'Trains upper abdominal muscles', svgKey: 'ab_crunch', tips: 'Exhale fully as you contract your abs and pause for 1 second at the peak contraction.' },
+                    { id: 'm21', name: '3. Bicycle Crunch', reps: '3 × 15 reps / side', target: 'Bodyweight', quickVal: 'BW', note: 'Targets obliques and full core', svgKey: 'bicycle_crunch', tips: 'Rotate your shoulder toward the opposite knee while extending the other leg smoothly under control.' },
+                    { id: 'm22', name: '4. Side Plank', reps: '3 × 30 sec / side', target: 'Bodyweight', quickVal: 'BW', note: 'Builds lateral core stability', svgKey: 'side_plank', tips: 'Stack your elbow directly beneath your shoulder and lift your hips into a straight line.' }
+                ]
+            }
+        ];
+
+        /* =====================================================================
+         * 2. CLEAN INLINE SVG INSTRUCTIONAL DIAGRAMS
+         * ===================================================================== */
+        function getExerciseSVG(key) {
+            const c = '#38bdf8';
+            const w = '#e2e8f0';
+            const m = '#475569';
+            const a = '#f59e0b';
+            const base = (inner, label) => `
+                <svg viewBox="0 0 280 210" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="280" height="210" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+                    <line x1="25" y1="175" x2="255" y2="175" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+                    ${inner}
+                    <text x="140" y="197" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="middle">${label}</text>
+                </svg>
+            `;
+            const diagrams = {
+                chest_press: base(`<rect x="70" y="65" width="12" height="110" rx="4" fill="${m}"/><rect x="70" y="130" width="55" height="10" rx="4" fill="${m}"/><circle cx="95" cy="70" r="11" fill="${w}"/><line x1="95" y1="81" x2="95" y2="128" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="95" y1="128" x2="128" y2="132" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="128" y1="132" x2="135" y2="172" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="98" y1="92" x2="165" y2="92" stroke="${c}" stroke-width="8" stroke-linecap="round"/><rect x="165" y="75" width="10" height="36" rx="4" fill="${m}"/><path d="M185 92 L220 92 M210 83 L222 92 L210 101" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'PRESS FORWARD • CHEST & TRICEPS'),
+                lat_pulldown: base(`<line x1="60" y1="30" x2="220" y2="30" stroke="${m}" stroke-width="6" stroke-linecap="round"/><line x1="140" y1="30" x2="140" y2="75" stroke="${c}" stroke-width="3" stroke-dasharray="4 3"/><line x1="95" y1="75" x2="185" y2="75" stroke="${c}" stroke-width="7" stroke-linecap="round"/><rect x="115" y="135" width="50" height="10" rx="4" fill="${m}"/><circle cx="140" cy="96" r="11" fill="${w}"/><line x1="140" y1="107" x2="140" y2="138" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="132" y1="112" x2="105" y2="77" stroke="${w}" stroke-width="6" stroke-linecap="round"/><line x1="148" y1="112" x2="175" y2="77" stroke="${w}" stroke-width="6" stroke-linecap="round"/><path d="M210 60 L210 105 M202 95 L210 107 L218 95" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'PULL TO UPPER CHEST • LATS & BACK'),
+                leg_press: base(`<polygon points="75,165 115,165 105,120" fill="${m}"/><line x1="65" y1="95" x2="115" y2="138" stroke="${m}" stroke-width="10" stroke-linecap="round"/><circle cx="72" cy="84" r="11" fill="${w}"/><line x1="80" y1="94" x2="112" y2="128" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="112" y1="128" x2="148" y2="98" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="148" y1="98" x2="188" y2="72" stroke="${c}" stroke-width="9" stroke-linecap="round"/><line x1="196" y1="45" x2="180" y2="98" stroke="${m}" stroke-width="10" stroke-linecap="round"/><path d="M205 60 L232 42 M220 40 L234 41 L228 53" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'DRIVE THROUGH HEELS • QUADS & GLUTES'),
+                seated_row: base(`<rect x="65" y="135" width="60" height="10" rx="4" fill="${m}"/><rect x="205" y="55" width="12" height="120" rx="4" fill="${m}"/><line x1="138" y1="102" x2="205" y2="102" stroke="${c}" stroke-width="3"/><circle cx="95" cy="74" r="11" fill="${w}"/><line x1="95" y1="85" x2="95" y2="132" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="95" y1="132" x2="175" y2="145" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="98" y1="98" x2="142" y2="102" stroke="${w}" stroke-width="7" stroke-linecap="round"/><path d="M180 82 L135 82 M146 74 L133 82 L146 90" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'PULL TO LOWER ABS • UPRIGHT BACK'),
+                ab_crunch: base(`<rect x="105" y="135" width="55" height="10" rx="4" fill="${m}"/><circle cx="152" cy="78" r="11" fill="${w}"/><path d="M128 134 Q138 100 148 88" stroke="${w}" stroke-width="9" fill="none" stroke-linecap="round"/><line x1="128" y1="134" x2="165" y2="138" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="165" y1="138" x2="172" y2="170" stroke="${w}" stroke-width="8" stroke-linecap="round"/><rect x="158" y="88" width="12" height="22" rx="4" fill="${c}"/><path d="M175 65 Q192 85 182 110" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`, 'CURL ABS FORWARD • CONTROLLED TEMPO'),
+                treadmill: base(`<line x1="65" y1="162" x2="215" y2="132" stroke="${m}" stroke-width="14" stroke-linecap="round"/><line x1="195" y1="134" x2="185" y2="75" stroke="${m}" stroke-width="8" stroke-linecap="round"/><line x1="165" y1="75" x2="205" y2="70" stroke="${c}" stroke-width="7" stroke-linecap="round"/><circle cx="128" cy="65" r="11" fill="${w}"/><line x1="128" y1="76" x2="122" y2="112" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="122" y1="112" x2="100" y2="148" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="122" y1="112" x2="148" y2="140" stroke="${w}" stroke-width="8" stroke-linecap="round"/><path d="M90 122 L150 110" stroke="${a}" stroke-width="3.5" stroke-dasharray="5 3" stroke-linecap="round"/>`, 'UPRIGHT POSTURE • INCLINE & SPEED'),
+                incline_press: base(`<line x1="75" y1="145" x2="125" y2="80" stroke="${m}" stroke-width="10" stroke-linecap="round"/><circle cx="118" cy="65" r="11" fill="${w}"/><line x1="114" y1="77" x2="92" y2="125" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="110" y1="88" x2="165" y2="55" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M162 42 L188 26 M176 25 L190 25 L184 37" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'PRESS UP & FORWARD • UPPER CHEST'),
+                shoulder_press: base(`<rect x="115" y="75" width="12" height="100" rx="4" fill="${m}"/><rect x="115" y="132" width="48" height="10" rx="4" fill="${m}"/><circle cx="140" cy="70" r="11" fill="${w}"/><line x1="140" y1="81" x2="140" y2="130" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="138" y1="90" x2="110" y2="48" stroke="${c}" stroke-width="7" stroke-linecap="round"/><line x1="142" y1="90" x2="170" y2="48" stroke="${c}" stroke-width="7" stroke-linecap="round"/><path d="M196 70 L196 32 M188 42 L196 30 L204 42" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'PRESS OVERHEAD • BROAD SHOULDERS'),
+                bicep_curl: base(`<circle cx="135" cy="52" r="11" fill="${w}"/><line x1="135" y1="63" x2="135" y2="116" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="135" y1="116" x2="135" y2="170" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="135" y1="74" x2="138" y2="108" stroke="${w}" stroke-width="7" stroke-linecap="round"/><line x1="138" y1="108" x2="174" y2="85" stroke="${c}" stroke-width="7" stroke-linecap="round"/><rect x="169" y="75" width="12" height="18" rx="3" fill="${a}"/><path d="M185 112 Q198 92 184 74" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round"/>`, 'ELBOWS PINNED • CONTROLLED BICEPS'),
+                triceps_pushdown: base(`<line x1="185" y1="25" x2="185" y2="175" stroke="${m}" stroke-width="8" stroke-linecap="round"/><line x1="162" y1="25" x2="162" y2="95" stroke="${c}" stroke-width="3"/><circle cx="122" cy="55" r="11" fill="${w}"/><line x1="122" y1="66" x2="122" y2="118" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="122" y1="118" x2="122" y2="170" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="125" y1="76" x2="136" y2="104" stroke="${w}" stroke-width="7" stroke-linecap="round"/><line x1="136" y1="104" x2="164" y2="132" stroke="${c}" stroke-width="7" stroke-linecap="round"/><path d="M180 95 L180 138 M172 128 L180 140 L188 128" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'LOCK ELBOWS • PUSH ROPE DOWN'),
+                hanging_knee: base(`<line x1="90" y1="30" x2="190" y2="30" stroke="${m}" stroke-width="7" stroke-linecap="round"/><line x1="140" y1="30" x2="140" y2="75" stroke="${w}" stroke-width="7" stroke-linecap="round"/><circle cx="140" cy="65" r="10" fill="${w}"/><line x1="140" y1="75" x2="140" y2="118" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="140" y1="118" x2="180" y2="108" stroke="${c}" stroke-width="9" stroke-linecap="round"/><line x1="180" y1="108" x2="180" y2="142" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M202 135 L202 95 M194 105 L202 93 L210 105" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'RAISE KNEES • NO SWINGING'),
+                elliptical: base(`<ellipse cx="140" cy="148" rx="45" ry="18" fill="none" stroke="${m}" stroke-width="8"/><line x1="168" y1="138" x2="162" y2="75" stroke="${c}" stroke-width="7" stroke-linecap="round"/><circle cx="132" cy="60" r="11" fill="${w}"/><line x1="132" y1="71" x2="132" y2="112" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="132" y1="112" x2="110" y2="152" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="132" y1="112" x2="158" y2="142" stroke="${w}" stroke-width="8" stroke-linecap="round"/>`, 'LOW IMPACT • STEADY RESISTANCE'),
+                smith_squat: base(`<line x1="140" y1="25" x2="140" y2="175" stroke="${m}" stroke-width="6"/><circle cx="140" cy="78" r="11" fill="${w}"/><line x1="125" y1="90" x2="155" y2="90" stroke="${c}" stroke-width="6" stroke-linecap="round"/><line x1="140" y1="90" x2="115" y2="132" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="115" y1="132" x2="152" y2="135" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="152" y1="135" x2="152" y2="172" stroke="${w}" stroke-width="8" stroke-linecap="round"/><path d="M195 100 L195 140 M187 130 L195 142 L203 130" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'THIGHS PARALLEL • DRIVE HEELS'),
+                db_bench: base(`<rect x="65" y="132" width="135" height="10" rx="4" fill="${m}"/><circle cx="88" cy="118" r="11" fill="${w}"/><line x1="99" y1="120" x2="155" y2="120" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="155" y1="120" x2="195" y2="125" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="195" y1="125" x2="202" y2="170" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="115" y1="116" x2="115" y2="62" stroke="${c}" stroke-width="8" stroke-linecap="round"/><rect x="103" y="54" width="24" height="12" rx="3" fill="${a}"/>`, '45° ELBOW ANGLE • PRESS STRAIGHT UP'),
+                db_row: base(`<rect x="85" y="128" width="110" height="10" rx="4" fill="${m}"/><circle cx="178" cy="82" r="11" fill="${w}"/><line x1="168" y1="88" x2="108" y2="96" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="108" y1="96" x2="118" y2="125" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="162" y1="90" x2="162" y2="125" stroke="${w}" stroke-width="7" stroke-linecap="round"/><line x1="138" y1="94" x2="138" y2="148" stroke="${c}" stroke-width="7" stroke-linecap="round"/><rect x="128" y="145" width="20" height="12" rx="3" fill="${a}"/><path d="M115 152 L115 112 M107 122 L115 110 L123 122" stroke="${a}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, 'FLAT BACK • PULL TO HIP'),
+                lateral_raise: base(`<circle cx="140" cy="54" r="11" fill="${w}"/><line x1="140" y1="65" x2="140" y2="118" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="140" y1="118" x2="122" y2="170" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="140" y1="118" x2="158" y2="170" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="140" y1="76" x2="78" y2="76" stroke="${c}" stroke-width="7" stroke-linecap="round"/><line x1="140" y1="76" x2="202" y2="76" stroke="${c}" stroke-width="7" stroke-linecap="round"/><rect x="68" y="68" width="12" height="16" rx="3" fill="${a}"/><rect x="200" y="68" width="12" height="16" rx="3" fill="${a}"/>`, 'SHOULDER HEIGHT • SIDE DELTS'),
+                plank: base(`<circle cx="72" cy="122" r="10" fill="${w}"/><line x1="82" y1="126" x2="212" y2="154" stroke="${c}" stroke-width="9" stroke-linecap="round"/><line x1="90" y1="130" x2="88" y2="168" stroke="${w}" stroke-width="7" stroke-linecap="round"/><line x1="88" y1="168" x2="112" y2="168" stroke="${w}" stroke-width="7" stroke-linecap="round"/><line x1="212" y1="154" x2="212" y2="170" stroke="${w}" stroke-width="7" stroke-linecap="round"/>`, 'STRAIGHT LINE • BRACE CORE'),
+                bicycle_crunch: base(`<circle cx="92" cy="112" r="10" fill="${w}"/><line x1="100" y1="122" x2="148" y2="162" stroke="${w}" stroke-width="9" stroke-linecap="round"/><line x1="148" y1="162" x2="132" y2="120" stroke="${c}" stroke-width="8" stroke-linecap="round"/><line x1="148" y1="162" x2="215" y2="142" stroke="${w}" stroke-width="8" stroke-linecap="round"/><line x1="104" y1="122" x2="130" y2="118" stroke="${a}" stroke-width="6" stroke-linecap="round"/>`, 'SHOULDER TO KNEE • OBLIQUES'),
+                side_plank: base(`<circle cx="95" cy="92" r="10" fill="${w}"/><line x1="102" y1="100" x2="210" y2="162" stroke="${c}" stroke-width="9" stroke-linecap="round"/><line x1="106" y1="105" x2="106" y2="168" stroke="${w}" stroke-width="7" stroke-linecap="round"/><line x1="106" y1="168" x2="132" y2="168" stroke="${w}" stroke-width="7" stroke-linecap="round"/>`, 'HIPS HIGH • LATERAL STABILITY')
+            };
+            return diagrams[key] || diagrams.chest_press;
+        }
+
+        /* =====================================================================
+         * 3. UNIFIED STORE & SMART AUTO-MIGRATION ENGINE (v2.0)
+         * ===================================================================== */
+        const STORE_KEY = 'af_gym_tracker_store_v1';
+        const CURRENT_SCHEMA = 2;
+        const APP_VERSION = '2.0.0';
+        const PROFILE_HEIGHT_M = 1.72;
+        const START_WEIGHT = 85.5;
+        const TARGET_WEIGHT = 70.0;
+
+        let activeTab = 'isnin';
+
+        function createDefaultStore() {
+            return {
+                schemaVersion: CURRENT_SCHEMA,
+                appVersion: APP_VERSION,
+                lastUpdated: new Date().toISOString(),
+                lastBackupAt: null,
+                profile: { startWeight: START_WEIGHT, heightCm: 172, targetWeight: TARGET_WEIGHT },
+                workouts: {},
+                weightHistory: [
+                    { id: 1, date: '2026-12-31', weight: 85.5, note: 'Starting weight (Height 172 cm)' }
+                ],
+                settings: {
+                    reminderTime: '18:00',
+                    reminderDays: { isnin: true, rabu: true, jumaat: true, sabtu: false }
+                }
+            };
+        }
+
+        let store = createDefaultStore();
+
+        function persistStore() {
+            store.schemaVersion = CURRENT_SCHEMA;
+            store.appVersion = APP_VERSION;
+            store.lastUpdated = new Date().toISOString();
+            try {
+                localStorage.setItem(STORE_KEY, JSON.stringify(store));
+            } catch (e) {
+                console.error('Failed to save storage:', e);
+            }
+        }
+
+        function migrateAndLoadData() {
+            const loaded = createDefaultStore();
+            let migratedCount = 0;
+
+            // 1. Load unified v2 store if present
+            try {
+                const rawUnified = localStorage.getItem(STORE_KEY);
+                if (rawUnified) {
+                    const parsed = JSON.parse(rawUnified);
+                    if (parsed && typeof parsed === 'object') {
+                        loaded.profile = { ...loaded.profile, ...(parsed.profile || {}) };
+                        loaded.workouts = { ...(parsed.workouts || {}) };
+                        loaded.lastBackupAt = parsed.lastBackupAt || null;
+                        if (Array.isArray(parsed.weightHistory) && parsed.weightHistory.length > 0) {
+                            loaded.weightHistory = parsed.weightHistory;
+                        }
+                        if (parsed.settings && typeof parsed.settings === 'object') {
+                            loaded.settings = {
+                                ...loaded.settings,
+                                ...parsed.settings,
+                                reminderDays: {
+                                    ...loaded.settings.reminderDays,
+                                    ...(parsed.settings.reminderDays || {})
+                                }
+                            };
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error('Error reading main store:', e);
+            }
+
+            // 2. Scan legacy v1 per-exercise keys (m1_weight..m22_weight, m1_sets..m22_sets)
+            for (let i = 1; i <= 22; i++) {
+                const id = 'm' + i;
+                if (!loaded.workouts[id]) {
+                    loaded.workouts[id] = { weight: '', sets: [false, false, false] };
+                }
+                const legWeight = localStorage.getItem(id + '_weight');
+                if (legWeight && !loaded.workouts[id].weight) {
+                    loaded.workouts[id].weight = legWeight;
+                    migratedCount++;
+                }
+                const legSetsRaw = localStorage.getItem(id + '_sets');
+                if (legSetsRaw) {
+                    try {
+                        const legSets = JSON.parse(legSetsRaw);
+                        if (Array.isArray(legSets) && !loaded.workouts[id].sets.some(Boolean) && legSets.some(Boolean)) {
+                            loaded.workouts[id].sets = legSets.slice(0, 3);
+                            migratedCount++;
+                        }
+                    } catch (e) {
+                        // Ignore malformed legacy sets
+                    }
+                }
+            }
+
+            // 3. Scan legacy gym_weights map
+            try {
+                const gwRaw = localStorage.getItem('gym_weights');
+                if (gwRaw) {
+                    const gw = JSON.parse(gwRaw);
+                    if (gw && typeof gw === 'object') {
+                        Object.keys(gw).forEach(k => {
+                            if (!loaded.workouts[k]) {
+                                loaded.workouts[k] = { weight: '', sets: [false, false, false] };
+                            }
+                            if (!loaded.workouts[k].weight && gw[k]) {
+                                loaded.workouts[k].weight = String(gw[k]);
+                                migratedCount++;
+                            }
+                        });
+                    }
+                }
+            } catch (e) {
+                // Ignore malformed legacy weights
+            }
+
+            // 4. Scan legacy weightHistory array
+            try {
+                const whRaw = localStorage.getItem('weightHistory');
+                if (whRaw) {
+                    const wh = JSON.parse(whRaw);
+                    if (Array.isArray(wh)) {
+                        wh.forEach(item => {
+                            if (item && item.date && item.weight != null) {
+                                const exists = loaded.weightHistory.some(
+                                    x => x.date === item.date && Number(x.weight) === Number(item.weight)
+                                );
+                                if (!exists) {
+                                    loaded.weightHistory.push({
+                                        id: item.id || Date.now() + Math.floor(Math.random() * 1000),
+                                        date: item.date,
+                                        weight: Number(item.weight),
+                                        note: item.note || ''
+                                    });
+                                    migratedCount++;
+                                }
+                            }
+                        });
+                    }
+                }
+            } catch (e) {
+                // Ignore malformed legacy history
+            }
+
+            // 5. Scan legacy gym_reminder_time
+            const legTime = localStorage.getItem('gym_reminder_time');
+            if (legTime && loaded.settings.reminderTime === '18:00') {
+                loaded.settings.reminderTime = legTime;
+                migratedCount++;
+            }
+
+            store = loaded;
+            persistStore();
+
+            if (migratedCount > 0) {
+                setTimeout(() => {
+                    showToast('Auto-Sync Complete ✓', migratedCount + ' legacy records merged into v2.0 with zero data loss.');
+                }, 400);
+            }
+        }
+
+        function smartMergeBackup(incoming) {
+            if (!incoming || typeof incoming !== 'object') {
+                throw new Error('Invalid JSON format.');
+            }
+            let addedWeights = 0;
+            let addedWorkouts = 0;
+
+            if (incoming.workouts && typeof incoming.workouts === 'object') {
+                Object.keys(incoming.workouts).forEach(exId => {
+                    const inc = incoming.workouts[exId];
+                    if (!store.workouts[exId]) {
+                        store.workouts[exId] = { weight: '', sets: [false, false, false] };
+                    }
+                    if (inc && inc.weight && !store.workouts[exId].weight) {
+                        store.workouts[exId].weight = String(inc.weight);
+                        addedWorkouts++;
+                    }
+                    if (inc && Array.isArray(inc.sets) && !store.workouts[exId].sets.some(Boolean) && inc.sets.some(Boolean)) {
+                        store.workouts[exId].sets = inc.sets.slice(0, 3);
+                    }
+                });
+            }
+
+            if (Array.isArray(incoming.weightHistory)) {
+                incoming.weightHistory.forEach(entry => {
+                    if (entry && entry.date && !isNaN(Number(entry.weight))) {
+                        const exists = store.weightHistory.some(
+                            x => x.date === entry.date && Number(x.weight) === Number(entry.weight)
+                        );
+                        if (!exists) {
+                            store.weightHistory.push({
+                                id: entry.id || Date.now() + Math.floor(Math.random() * 10000),
+                                date: entry.date,
+                                weight: Number(Number(entry.weight).toFixed(1)),
+                                note: entry.note || ''
+                            });
+                            addedWeights++;
+                        }
+                    }
+                });
+            }
+
+            if (incoming.settings && incoming.settings.reminderTime) {
+                store.settings.reminderTime = incoming.settings.reminderTime;
+            }
+            if (incoming.settings && incoming.settings.reminderDays) {
+                store.settings.reminderDays = { ...store.settings.reminderDays, ...incoming.settings.reminderDays };
+            }
+
+            persistStore();
+            return { addedWeights, addedWorkouts };
+        }
+
+        /* =====================================================================
+         * 4. NAVIGATION TABS & WORKOUT VIEW
+         * ===================================================================== */
+        function renderTabs() {
+            const container = document.getElementById('dayTabsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            WORKOUT_DAYS.forEach(day => {
+                const isActive = activeTab === day.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => switchTab(day.id);
+                btn.className = 'tap-active px-3.5 py-2 rounded-xl text-left transition shrink-0 border ' + (
+                    isActive
+                        ? 'bg-brand border-brand text-navy-950 font-extrabold shadow-lg shadow-sky-500/25'
+                        : 'bg-navy-900 border-slate-800 text-slate-300 font-semibold hover:bg-navy-800'
+                );
+                btn.innerHTML = `
+                    <span class="block text-xs sm:text-sm leading-tight">${day.short}</span>
+                    <span class="block text-[10px] ${isActive ? 'text-navy-950/80 font-bold' : 'text-slate-400'}">${day.label}</span>
+                `;
+                container.appendChild(btn);
+            });
+
+            const extraTabs = [
+                { id: 'berat', title: 'Weight & BMI', sub: 'Friday Log', activeCls: 'bg-emerald-400 border-emerald-400 text-navy-950', idleCls: 'text-emerald-400' },
+                { id: 'notifikasi', title: 'Notifications', sub: 'Calendar .ics', activeCls: 'bg-brand border-brand text-navy-950', idleCls: 'text-brand' },
+                { id: 'backup', title: 'Data & Backup', sub: 'Sync JSON', activeCls: 'bg-amber-400 border-amber-400 text-navy-950', idleCls: 'text-amber-400' }
+            ];
+
+            extraTabs.forEach(t => {
+                const isActive = activeTab === t.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => switchTab(t.id);
+                btn.className = 'tap-active px-3.5 py-2 rounded-xl text-left transition shrink-0 border ' + (
+                    isActive
+                        ? t.activeCls + ' font-extrabold shadow-lg'
+                        : 'bg-navy-900 border-slate-800 ' + t.idleCls + ' font-semibold hover:bg-navy-800'
+                );
+                btn.innerHTML = `
+                    <span class="block text-xs sm:text-sm leading-tight">${t.title}</span>
+                    <span class="block text-[10px] ${isActive ? 'text-navy-950/80 font-bold' : 'text-slate-400'}">${t.sub}</span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function switchTab(tabId) {
+            activeTab = tabId;
+            renderTabs();
+
+            ['workoutView', 'weightView', 'notificationsView', 'backupView'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            if (tabId === 'berat') {
+                document.getElementById('weightView').classList.remove('hidden');
+                renderWeightView();
+            } else if (tabId === 'notifikasi') {
+                document.getElementById('notificationsView').classList.remove('hidden');
+                renderNotificationsView();
+            } else if (tabId === 'backup') {
+                document.getElementById('backupView').classList.remove('hidden');
+                renderBackupView();
+            } else {
+                document.getElementById('workoutView').classList.remove('hidden');
+                renderWorkoutView(tabId);
+            }
+        }
+
+        function getWorkoutEntry(exId) {
+            if (!store.workouts[exId]) {
+                store.workouts[exId] = { weight: '', sets: [false, false, false] };
+            }
+            return store.workouts[exId];
+        }
+
+        function renderWorkoutView(dayId) {
+            const day = WORKOUT_DAYS.find(d => d.id === dayId) || WORKOUT_DAYS[0];
+            const hero = document.getElementById('dayHeroCard');
+            const list = document.getElementById('exercisesContainer');
+            if (!hero || !list) return;
+
+            let totalSets = 0;
+            let doneSets = 0;
+            day.exercises.forEach(ex => {
+                totalSets += 3;
+                doneSets += getWorkoutEntry(ex.id).sets.filter(Boolean).length;
+            });
+            const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
+
+            hero.innerHTML = `
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-lg bg-brand/15 text-brand text-[10px] font-bold uppercase tracking-wider mb-1">${day.short}</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white leading-tight">${day.label}</h2>
+                        <p class="text-xs text-slate-300 mt-0.5">Focus: ${day.focus}</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-2xl font-extrabold text-brand">${pct}%</span>
+                        <p class="text-[10px] text-slate-400 font-semibold">${doneSets}/${totalSets} sets</p>
+                    </div>
+                </div>
+                <div class="mt-3 w-full h-2 bg-navy-950 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-brand to-sky-400 transition-all duration-300 rounded-full" style="width: ${pct}%"></div>
+                </div>
+            `;
+
+            list.innerHTML = '';
+            day.exercises.forEach(ex => {
+                const entry = getWorkoutEntry(ex.id);
+                const allDone = entry.sets.every(Boolean);
+
+                let cardioBadgeHtml = '';
+                if (ex.isCardio && ex.cardioType === 'treadmill') {
+                    cardioBadgeHtml = `
+                        <div class="grid grid-cols-2 gap-2 my-2.5">
+                            <div class="bg-navy-950 border border-amber-500/40 rounded-xl p-2 text-center">
+                                <p class="text-[10px] font-bold uppercase text-amber-400 tracking-wider">INCLINE (%)</p>
+                                <p class="text-sm font-extrabold text-white mt-0.5">${ex.incline}</p>
+                            </div>
+                            <div class="bg-navy-950 border border-brand/40 rounded-xl p-2 text-center">
+                                <p class="text-[10px] font-bold uppercase text-brand tracking-wider">SPEED (KPH)</p>
+                                <p class="text-sm font-extrabold text-white mt-0.5">${ex.speed}</p>
+                            </div>
+                        </div>
+                    `;
+                } else if (ex.isCardio && ex.cardioType === 'elliptical') {
+                    cardioBadgeHtml = `
+                        <div class="my-2.5 bg-navy-950 border border-brand/40 rounded-xl p-2.5 text-center">
+                            <p class="text-[10px] font-bold uppercase text-brand tracking-wider">RESISTANCE LEVEL</p>
+                            <p class="text-sm font-extrabold text-white mt-0.5">${ex.level}</p>
+                        </div>
+                    `;
+                }
+
+                const card = document.createElement('div');
+                card.className = 'bg-navy-900 border ' + (allDone ? 'border-brand/60' : 'border-slate-800') + ' rounded-2xl p-4 shadow-lg transition';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <h3 class="text-sm sm:text-base font-extrabold text-white leading-snug">${ex.name}</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">${ex.note}</p>
+                        </div>
+                        <button type="button" onclick="openGuideModal('${ex.id}', '${day.id}')" class="tap-active shrink-0 px-2.5 py-1.5 rounded-xl bg-brand/10 hover:bg-brand/20 border border-brand/30 text-brand text-[11px] font-bold flex items-center gap-1 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                            <span>View Diagram</span>
+                        </button>
+                    </div>
+                    ${cardioBadgeHtml}
+                    <div class="flex flex-wrap items-center gap-2 mt-2.5 text-[11px]">
+                        <span class="px-2.5 py-1 rounded-lg bg-navy-800 border border-slate-700 font-bold text-slate-200">${ex.reps}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/70 font-semibold text-brand">Suggested: ${ex.target}</span>
+                        <button type="button" onclick="useSuggested('${ex.id}', '${ex.quickVal}')" class="tap-active px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 font-bold text-emerald-300 transition">Use Suggestion</button>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-800/80">
+                        <div class="flex items-center gap-2">
+                            <label for="input-${ex.id}" class="text-xs font-medium text-slate-400">${ex.isCardio ? 'Setting:' : 'Weight (kg):'}</label>
+                            <input id="input-${ex.id}" type="text" value="${entry.weight || ''}" onchange="updateWeight('${ex.id}', this.value)" placeholder="${ex.quickVal}" class="w-24 sm:w-28 bg-navy-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-center text-xs font-extrabold text-brand placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand">
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            ${[0, 1, 2].map(idx => `
+                                <button type="button" onclick="toggleSet('${ex.id}', ${idx})" class="tap-active w-10 h-9 rounded-xl border text-xs font-extrabold transition ${
+                                    entry.sets[idx] ? 'bg-brand border-brand text-navy-950 shadow-md shadow-sky-500/20' : 'bg-navy-800 border-slate-700 text-slate-300 hover:border-slate-500'
+                                }">S${idx + 1}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function useSuggested(exId, val) {
+            const entry = getWorkoutEntry(exId);
+            entry.weight = val;
+            persistStore();
+            const input = document.getElementById('input-' + exId);
+            if (input) {
+                input.value = val;
+                input.classList.add('ring-2', 'ring-emerald-400');
+                setTimeout(() => input.classList.remove('ring-2', 'ring-emerald-400'), 500);
+            }
+            showToast('Suggestion Applied ✓', 'Value set to "' + val + '".');
+        }
+
+        function updateWeight(exId, val) {
+            getWorkoutEntry(exId).weight = val.trim();
+            persistStore();
+        }
+
+        function toggleSet(exId, idx) {
+            const entry = getWorkoutEntry(exId);
+            entry.sets[idx] = !entry.sets[idx];
+            persistStore();
+            renderWorkoutView(activeTab);
+            if (entry.sets[idx]) startTimer(60);
+        }
+
+        function resetCurrentDay() {
+            const day = WORKOUT_DAYS.find(d => d.id === activeTab);
+            if (!day) return;
+            day.exercises.forEach(ex => {
+                getWorkoutEntry(ex.id).sets = [false, false, false];
+            });
+            persistStore();
+            renderWorkoutView(day.id);
+            showToast('Sets Reset', 'Checkmarks S1–S3 for ' + day.short + ' have been cleared.');
+        }
+
+        /* =====================================================================
+         * 5. WEIGHT & BMI TRACKER
+         * ===================================================================== */
+        function calcBMI(kg) {
+            return kg / (PROFILE_HEIGHT_M * PROFILE_HEIGHT_M);
+        }
+
+        function getBMICategory(bmi) {
+            if (bmi < 18.5) return { label: 'Underweight', text: 'text-sky-300', bg: 'bg-sky-500/20', border: 'border-sky-500/60', scaleId: 'bmiScaleUnder' };
+            if (bmi < 25.0) return { label: 'Normal', text: 'text-emerald-300', bg: 'bg-emerald-500/20', border: 'border-emerald-500/60', scaleId: 'bmiScaleNormal' };
+            if (bmi < 30.0) return { label: 'Overweight', text: 'text-amber-300', bg: 'bg-amber-500/20', border: 'border-amber-500/60', scaleId: 'bmiScaleOver' };
+            return { label: 'Obese', text: 'text-rose-300', bg: 'bg-rose-500/20', border: 'border-rose-500/60', scaleId: 'bmiScaleObese' };
+        }
+
+        function getNearestFridayISO() {
+            const d = new Date();
+            const diff = (5 - d.getDay() + 7) % 7;
+            d.setDate(d.getDate() + diff);
+            const pad = n => String(n).padStart(2, '0');
+            return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        }
+
+        function formatDateMY(iso) {
+            if (!iso) return '-';
+            const parts = iso.split('-').map(Number);
+            if (parts.length !== 3) return iso;
+            return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function formatTimestampMY(iso) {
+            if (!iso) return 'Never';
+            return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function renderWeightView() {
+            const dateInput = document.getElementById('weightDateInput');
+            if (dateInput && !dateInput.value) dateInput.value = getNearestFridayISO();
+
+            const sortedAsc = [...store.weightHistory].sort((a, b) => a.date.localeCompare(b.date));
+            const latest = sortedAsc.length ? sortedAsc[sortedAsc.length - 1] : { weight: START_WEIGHT };
+            const currentW = Number(latest.weight);
+            const bmi = calcBMI(currentW);
+            const cat = getBMICategory(bmi);
+
+            const bmiValEl = document.getElementById('currentBmiValue');
+            bmiValEl.textContent = bmi.toFixed(1);
+            bmiValEl.className = 'text-2xl font-extrabold leading-tight ' + cat.text;
+
+            const bmiBadge = document.getElementById('currentBmiCategory');
+            bmiBadge.textContent = cat.label;
+            bmiBadge.className = 'inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold ' + cat.bg + ' ' + cat.text;
+
+            ['bmiScaleUnder', 'bmiScaleNormal', 'bmiScaleOver', 'bmiScaleObese'].forEach(id => {
+                const el = document.getElementById(id);
+                el.className = id === cat.scaleId
+                    ? 'py-1.5 rounded-lg border font-bold ' + cat.bg + ' ' + cat.border + ' ' + cat.text
+                    : 'py-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-400 font-semibold';
+            });
+
+            const lost = START_WEIGHT - currentW;
+            const remaining = Math.max(0, currentW - TARGET_WEIGHT);
+            const pct = Math.max(0, Math.min(100, Math.round((lost / (START_WEIGHT - TARGET_WEIGHT)) * 100)));
+
+            document.getElementById('currentWeightValue').textContent = currentW.toFixed(1) + ' kg';
+            document.getElementById('totalLostValue').textContent = lost >= 0 ? '-' + lost.toFixed(1) + ' kg' : '+' + Math.abs(lost).toFixed(1) + ' kg';
+            document.getElementById('remainingWeightValue').textContent = remaining.toFixed(1) + ' kg';
+            document.getElementById('targetProgressPct').textContent = pct + '% achieved';
+            document.getElementById('targetProgressBar').style.width = pct + '%';
+
+            renderWeightChart(sortedAsc);
+
+            const listEl = document.getElementById('weightHistoryList');
+            document.getElementById('weightHistoryCount').textContent = sortedAsc.length + (sortedAsc.length === 1 ? ' entry' : ' entries');
+            listEl.innerHTML = '';
+
+            for (let i = sortedAsc.length - 1; i >= 0; i--) {
+                const entry = sortedAsc[i];
+                const prev = i > 0 ? sortedAsc[i - 1] : null;
+                const entryBmi = calcBMI(entry.weight);
+                const entryCat = getBMICategory(entryBmi);
+
+                let diffHtml = '<span class="text-[10px] font-semibold text-slate-500">Start</span>';
+                if (prev) {
+                    const diff = entry.weight - prev.weight;
+                    diffHtml = diff < 0
+                        ? '<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 text-[10px] font-extrabold">' + diff.toFixed(1) + ' kg</span>'
+                        : (diff > 0
+                            ? '<span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 text-[10px] font-extrabold">+' + diff.toFixed(1) + ' kg</span>'
+                            : '<span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">0.0 kg</span>');
+                }
+
+                const row = document.createElement('div');
+                row.className = 'bg-navy-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white">${formatDateMY(entry.date)}</p>
+                        <div class="flex flex-wrap items-center gap-2 mt-1">
+                            <span class="text-[11px] font-semibold text-slate-400">BMI: <strong class="${entryCat.text}">${entryBmi.toFixed(1)}</strong></span>
+                            ${diffHtml}
+                        </div>
+                        ${entry.note ? `<p class="text-[11px] text-slate-400 mt-1 italic">${entry.note}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span class="text-base font-extrabold text-brand">${Number(entry.weight).toFixed(1)} <span class="text-[10px] font-semibold text-slate-400">kg</span></span>
+                        <button type="button" onclick="deleteWeightEntry(${entry.id})" class="tap-active p-1.5 rounded-lg bg-navy-900 hover:bg-rose-950/60 border border-slate-800 text-slate-400 hover:text-rose-400 transition" aria-label="Delete entry">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            }
+        }
+
+        function renderWeightChart(sortedAsc) {
+            const container = document.getElementById('weightChartContainer');
+            const w = 320, h = 155, padL = 34, padR = 18, padT = 20, padB = 26;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+            const weights = sortedAsc.map(e => Number(e.weight));
+            const minVal = Math.min(TARGET_WEIGHT, ...weights) - 2;
+            const maxVal = Math.max(START_WEIGHT, ...weights) + 2;
+            const range = Math.max(1, maxVal - minVal);
+            const yOf = val => padT + ((maxVal - val) / range) * plotH;
+            const xOf = idx => sortedAsc.length === 1 ? padL + plotW / 2 : padL + (idx / (sortedAsc.length - 1)) * plotW;
+
+            const targetY = yOf(TARGET_WEIGHT);
+            const points = sortedAsc.map((e, i) => xOf(i).toFixed(1) + ',' + yOf(e.weight).toFixed(1)).join(' ');
+            const dots = sortedAsc.map((e, i) => `
+                <circle cx="${xOf(i).toFixed(1)}" cy="${yOf(e.weight).toFixed(1)}" r="4.5" fill="#38bdf8" stroke="#020617" stroke-width="2"/>
+                <text x="${xOf(i).toFixed(1)}" y="${(yOf(e.weight) - 8).toFixed(1)}" fill="#f8fafc" font-size="9" font-weight="700" text-anchor="middle">${Number(e.weight).toFixed(1)}</text>
+                <text x="${xOf(i).toFixed(1)}" y="${h - 8}" fill="#94a3b8" font-size="8.5" text-anchor="middle">${e.date.slice(5)}</text>
+            `).join('');
+
+            container.innerHTML = `
+                <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+                    <line x1="${padL}" y1="${targetY.toFixed(1)}" x2="${w - padR}" y2="${targetY.toFixed(1)}" stroke="#10b981" stroke-width="1.5" stroke-dasharray="4 3"/>
+                    <text x="${padL - 4}" y="${(targetY + 3).toFixed(1)}" fill="#10b981" font-size="9" font-weight="700" text-anchor="end">70</text>
+                    <text x="${padL - 4}" y="${(yOf(maxVal - 2) + 3).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end">${Math.round(maxVal - 2)}</text>
+                    <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="#334155" stroke-width="1"/>
+                    <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#334155" stroke-width="1"/>
+                    ${sortedAsc.length > 1 ? `<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${points}"/>` : ''}
+                    ${dots}
+                </svg>
+            `;
+        }
+
+        function addWeightEntry() {
+            const dateVal = document.getElementById('weightDateInput').value;
+            const kgVal = parseFloat(document.getElementById('weightKgInput').value);
+            const noteVal = document.getElementById('weightNoteInput').value.trim();
+
+            if (!dateVal || isNaN(kgVal) || kgVal < 30 || kgVal > 250) {
+                showToast('Invalid Input', 'Please enter a valid date and body weight (kg).');
+                return;
+            }
+            store.weightHistory.push({ id: Date.now(), date: dateVal, weight: Number(kgVal.toFixed(1)), note: noteVal });
+            persistStore();
+            document.getElementById('weightKgInput').value = '';
+            document.getElementById('weightNoteInput').value = '';
+            renderWeightView();
+            showToast('Entry Saved ✓', kgVal.toFixed(1) + ' kg logged (BMI: ' + calcBMI(kgVal).toFixed(1) + ').');
+        }
+
+        function deleteWeightEntry(id) {
+            if (store.weightHistory.length <= 1) {
+                showToast('Info', 'At least one entry is required for the trend chart.');
+                return;
+            }
+            store.weightHistory = store.weightHistory.filter(e => e.id !== id);
+            persistStore();
+            renderWeightView();
+            showToast('Entry Deleted', 'Weigh-in history has been updated.');
+        }
+
+        /* =====================================================================
+         * 6. DATA & BACKUP VIEW (JSON EXPORT / IMPORT / COPY-PASTE / CLEAR)
+         * ===================================================================== */
+        function renderBackupView() {
+            const savedMachines = Object.values(store.workouts).filter(w => w && w.weight && String(w.weight).trim() !== '').length;
+            document.getElementById('statWeightLogsCount').textContent = store.weightHistory.length + (store.weightHistory.length === 1 ? ' entry' : ' entries');
+            document.getElementById('statWorkoutsCount').textContent = savedMachines + (savedMachines === 1 ? ' machine' : ' machines');
+            document.getElementById('statLastUpdated').textContent = formatTimestampMY(store.lastUpdated);
+            document.getElementById('statLastBackup').textContent = store.lastBackupAt ? formatTimestampMY(store.lastBackupAt) : 'Never';
+        }
+
+        function exportBackupJSON() {
+            store.lastBackupAt = new Date().toISOString();
+            persistStore();
+            renderBackupView();
+
+            const filename = 'gym-tracker-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+            const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup Downloaded ✓', 'File ' + filename + ' saved to your device.');
+        }
+
+        function handleImportFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const res = smartMergeBackup(parsed);
+                    renderBackupView();
+                    renderWeightView();
+                    renderNotificationsView();
+                    showToast('Restore Complete ✓', 'Merged: +' + res.addedWeights + ' weight logs & +' + res.addedWorkouts + ' machine weights.');
+                } catch (err) {
+                    showToast('File Error', 'Invalid or corrupted JSON backup file.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function toggleTextBackupBox() {
+            document.getElementById('textBackupPanel').classList.toggle('hidden');
+            document.getElementById('textBackupChevron').classList.toggle('rotate-180');
+        }
+
+        function copyBackupText() {
+            const ta = document.getElementById('jsonBackupTextarea');
+            ta.value = JSON.stringify(store, null, 2);
+            ta.select();
+            ta.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                store.lastBackupAt = new Date().toISOString();
+                persistStore();
+                renderBackupView();
+                showToast('Text Copied ✓', 'Paste this JSON text into Apple Notes as a backup.');
+            } catch (e) {
+                showToast('Info', 'Please copy the text manually from the box.');
+            }
+        }
+
+        function pasteAndRestoreText() {
+            const raw = document.getElementById('jsonBackupTextarea').value.trim();
+            if (!raw) {
+                showToast('Box Empty', 'Please paste your JSON backup text first.');
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                const res = smartMergeBackup(parsed);
+                renderBackupView();
+                renderWeightView();
+                renderNotificationsView();
+                showToast('Restore Complete ✓', 'Merged: +' + res.addedWeights + ' weight logs & +' + res.addedWorkouts + ' machine weights.');
+            } catch (e) {
+                showToast('JSON Error', 'Invalid JSON text. Make sure the full backup was copied.');
+            }
+        }
+
+        function openClearDataModal() {
+            document.getElementById('clearDataModal').classList.remove('hidden');
+        }
+
+        function closeClearDataModal() {
+            document.getElementById('clearDataModal').classList.add('hidden');
+        }
+
+        function confirmClearAllData() {
+            try {
+                localStorage.removeItem(STORE_KEY);
+                for (let i = 1; i <= 22; i++) {
+                    localStorage.removeItem('m' + i + '_weight');
+                    localStorage.removeItem('m' + i + '_sets');
+                }
+                localStorage.removeItem('gym_weights');
+                localStorage.removeItem('weightHistory');
+                localStorage.removeItem('gym_reminder_time');
+            } catch (e) {
+                console.error('Error clearing storage:', e);
+            }
+            store = createDefaultStore();
+            persistStore();
+            closeClearDataModal();
+            renderBackupView();
+            renderWeightView();
+            renderNotificationsView();
+            renderWorkoutView('isnin');
+            showToast('Data Cleared', 'All local records have been reset.');
+        }
+
+        /* =====================================================================
+         * 7. REST TIMER, NOTIFICATIONS & .ICS CALENDAR GENERATOR
+         * ===================================================================== */
+        let timerInterval = null;
+        let remainingSec = 60;
+
+        function formatMMSS(sec) {
+            return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+        }
+
+        function startTimer(seconds) {
+            clearInterval(timerInterval);
+            remainingSec = seconds;
+            const disp = document.getElementById('timerDisplay');
+            if (disp) disp.textContent = formatMMSS(remainingSec);
+            timerInterval = setInterval(() => {
+                remainingSec--;
+                if (remainingSec <= 0) {
+                    clearInterval(timerInterval);
+                    if (disp) disp.textContent = '00:00';
+                    playBeep();
+                    showToast('Rest Time Over! ⏱️', 'Ready for your next set.');
+                } else {
+                    if (disp) disp.textContent = formatMMSS(remainingSec);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            const disp = document.getElementById('timerDisplay');
+            if (disp) disp.textContent = '01:00';
+        }
+
+        function playBeep() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gain.gain.value = 0.2;
+                osc.start();
+                osc.stop(ctx.currentTime + 0.35);
+            } catch (e) {
+                // Audio context may be blocked before user gesture
+            }
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        }
+
+        function renderNotificationsView() {
+            const timeEl = document.getElementById('reminderTime');
+            if (timeEl) timeEl.value = store.settings.reminderTime || '18:00';
+            const container = document.getElementById('reminderDaysContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            WORKOUT_DAYS.forEach(day => {
+                const active = !!store.settings.reminderDays[day.id];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    store.settings.reminderDays[day.id] = !active;
+                    persistStore();
+                    renderNotificationsView();
+                };
+                btn.className = 'tap-active p-3 rounded-xl border text-left flex items-center justify-between transition ' + (
+                    active ? 'bg-brand/15 border-brand text-white' : 'bg-navy-950 border-slate-800 text-slate-400'
+                );
+                btn.innerHTML = `
+                    <div>
+                        <p class="text-xs font-extrabold">${day.short}</p>
+                        <p class="text-[10px] opacity-80">${day.label}</p>
+                    </div>
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${active ? 'bg-brand text-navy-950' : 'border border-slate-600'}">${active ? '✓' : ''}</span>
+                `;
+                container.appendChild(btn);
+            });
+
+            const btnText = document.getElementById('notifBtnText');
+            if (btnText && 'Notification' in window && Notification.permission === 'granted') {
+                btnText.textContent = 'Browser Notifications Active ✓';
+            }
+        }
+
+        function saveReminderTime(val) {
+            store.settings.reminderTime = val || '18:00';
+            persistStore();
+            showToast('Time Saved', 'Gym reminder set for ' + store.settings.reminderTime + '.');
+        }
+
+        function requestBrowserNotification() {
+            if (!('Notification' in window)) {
+                showToast('Info', 'Use Download Calendar (.ics) for native iPhone/iPad reminders.');
+                return;
+            }
+            Notification.requestPermission().then(perm => {
+                if (perm === 'granted') {
+                    document.getElementById('notifBtnText').textContent = 'Browser Notifications Active ✓';
+                    showToast('Enabled!', 'Browser notifications have been enabled.');
+                } else {
+                    showToast('Permission Denied', 'Use the Calendar (.ics) export below for native alerts.');
+                }
+            });
+        }
+
+        function testBrowserNotification() {
+            showToast('Time for the Gym! 💪', 'Head to Anytime Fitness today — Fat Loss + Muscle Building.');
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification('Anytime Fitness Tracker 💪', { body: 'Time for your gym session today!' });
+                } catch (e) {
+                    // Fallback to in-app toast already shown
+                }
+            }
+        }
+
+        function downloadICS() {
+            const parts = (store.settings.reminderTime || '18:00').split(':');
+            const hh = parseInt(parts[0], 10) || 18;
+            const mm = parseInt(parts[1], 10) || 0;
+            const byDayMap = { isnin: 'MO', rabu: 'WE', jumaat: 'FR', sabtu: 'SA' };
+            const pad = n => String(n).padStart(2, '0');
+            const fmt = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+
+            const lines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Anytime Fitness Tracker//EN',
+                'CALSCALE:GREGORIAN',
+                'X-WR-CALNAME:Anytime Fitness Gym Schedule'
+            ];
+
+            let count = 0;
+            WORKOUT_DAYS.filter(d => store.settings.reminderDays[d.id]).forEach(day => {
+                count++;
+                const start = new Date();
+                start.setHours(hh, mm, 0, 0);
+                start.setDate(start.getDate() + ((day.jsDay - start.getDay() + 7) % 7));
+                const end = new Date(start.getTime() + 3600000);
+                lines.push(
+                    'BEGIN:VEVENT',
+                    'UID:af-' + day.id + '-' + Date.now() + '@gymtracker.local',
+                    'DTSTAMP:' + fmt(new Date()),
+                    'DTSTART:' + fmt(start),
+                    'DTEND:' + fmt(end),
+                    'RRULE:FREQ=WEEKLY;BYDAY=' + byDayMap[day.id],
+                    'SUMMARY:Gym: ' + day.label + ' (' + day.short + ')',
+                    'DESCRIPTION:Focus: ' + day.focus,
+                    'BEGIN:VALARM',
+                    'TRIGGER:-PT15M',
+                    'ACTION:DISPLAY',
+                    'DESCRIPTION:Gym Reminder: ' + day.label + ' starts in 15 minutes!',
+                    'END:VALARM',
+                    'END:VEVENT'
+                );
+            });
+
+            if (!count) {
+                showToast('No Days Selected', 'Please enable at least one workout day reminder.');
+                return;
+            }
+
+            lines.push('END:VCALENDAR');
+            const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Anytime_Fitness_Schedule.ics';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Calendar Ready!', 'Open the .ics file to add weekly alerts to Apple Calendar.');
+        }
+
+        /* =====================================================================
+         * 8. MODALS & TOAST
+         * ===================================================================== */
+        function openGuideModal(exId, dayId) {
+            const day = WORKOUT_DAYS.find(d => d.id === dayId);
+            const ex = day ? day.exercises.find(e => e.id === exId) : null;
+            if (!ex) return;
+            document.getElementById('modalTitle').textContent = ex.name;
+            document.getElementById('modalReps').textContent = ex.reps;
+            document.getElementById('modalTarget').textContent = ex.target;
+            document.getElementById('modalTips').textContent = ex.tips;
+            document.getElementById('modalSvgContainer').innerHTML = getExerciseSVG(ex.svgKey);
+            document.getElementById('guideModal').classList.remove('hidden');
+        }
+
+        function closeGuideModal() {
+            document.getElementById('guideModal').classList.add('hidden');
+        }
+
+        function openInstallModal() {
+            document.getElementById('installModal').classList.remove('hidden');
+        }
+
+        function closeInstallModal() {
+            document.getElementById('installModal').classList.add('hidden');
+        }
+
+        let toastTimeout = null;
+        function showToast(title, msg) {
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = msg;
+            document.getElementById('toastBanner').classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(hideToast, 4000);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBanner').classList.add('hidden');
+        }
+
+        /* =====================================================================
+         * 9. SAFE INITIALIZATION (DOMContentLoaded + try/catch)
+         * ===================================================================== */
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                migrateAndLoadData();
+                switchTab('isnin');
+            } catch (err) {
+                console.error('Initialization error:', err);
+                const main = document.querySelector('main');
+                if (main) {
+                    main.innerHTML = `
+                        <div class="bg-rose-950/50 border border-rose-500/50 rounded-2xl p-5 text-center space-y-2">
+                            <h2 class="text-base font-extrabold text-white">App Initialization Error</h2>
+                            <p class="text-xs text-rose-200">${err && err.message ? err.message : 'Unexpected error'}</p>
+                            <button type="button" onclick="location.reload()" class="px-4 py-2 rounded-xl bg-brand text-navy-950 text-xs font-bold">Reload App</button>
+                        </div>
+                    `;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
